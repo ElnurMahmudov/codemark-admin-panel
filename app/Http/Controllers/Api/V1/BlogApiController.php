@@ -14,11 +14,18 @@ class BlogApiController extends Controller
     {
         $locale = $request->get('locale', app()->getLocale() ?: 'az');
         $categorySlug = $request->get('category');
-        $perPage = (int) $request->get('per_page', 9);
+        $page = max(1, $request->integer('page', 1));
+        $perPage = min(100, max(1, $request->integer('per_page', 8)));
 
         $query = BlogPost::query()
             ->with(['category', 'tags'])
             ->published();
+
+        if ($request->query('sort') === 'latest') {
+            $query->reorder()
+                ->orderByRaw('COALESCE(published_at, created_at) DESC')
+                ->orderByDesc('id');
+        }
 
         if ($categorySlug) {
             $query->whereHas('category', function ($q) use ($categorySlug, $locale) {
@@ -27,7 +34,7 @@ class BlogApiController extends Controller
             });
         }
 
-        $posts = $query->paginate($perPage);
+        $posts = $query->paginate($perPage, page: $page);
 
         $data = collect($posts->items())->map(function ($post) use ($locale) {
             return [
@@ -69,9 +76,6 @@ class BlogApiController extends Controller
                   ->orWhere('slug->ru', $slug);
             })
             ->firstOrFail();
-
-        $post->increment('views_count');
-        \App\Models\SiteVisit::recordVisit($request, $post);
 
         return response()->json([
             'success' => true,

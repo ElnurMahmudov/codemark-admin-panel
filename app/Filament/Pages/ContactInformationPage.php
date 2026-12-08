@@ -19,6 +19,7 @@ class ContactInformationPage extends Page
     protected static ?string $navigationLabel = 'Əlaqə Məlumatları';
     protected static ?string $slug = 'contact-information';
     protected static ?int $navigationSort = 2;
+    protected static bool $shouldRegisterNavigation = false;
 
     public static function canAccess(): bool
     {

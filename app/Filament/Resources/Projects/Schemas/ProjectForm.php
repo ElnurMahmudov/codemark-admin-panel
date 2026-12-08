@@ -3,6 +3,7 @@
 namespace App\Filament\Resources\Projects\Schemas;
 
 use App\Filament\Actions\TranslateWithAiAction;
+use App\Models\Project;
 use Awcodes\Curator\Components\Forms\CuratorPicker;
 use Filament\Forms\Components\ColorPicker;
 use Filament\Forms\Components\Repeater;
@@ -338,9 +339,15 @@ class ProjectForm
                                     ->helperText('Sistem üçün unikal identifikator')
                                     ->unique(ignoreRecord: true),
 
-                                TextInput::make('client')
+                                Select::make('customer_logo_id')
                                     ->label('Müştəri')
-                                    ->required(),
+                                    ->relationship('customer', 'name')
+                                    ->searchable()
+                                    ->preload()
+                                    ->required(fn (?Project $record) => ! $record || $record->customer_logo_id !== null)
+                                    ->helperText(fn (?Project $record) => $record && $record->customer_logo_id === null
+                                        ? "Əvvəlki müştəri adı: {$record->client}"
+                                        : null),
 
                                 Select::make('category_id')
                                     ->label('Kateqoriya')

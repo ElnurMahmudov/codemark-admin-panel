@@ -37,7 +37,7 @@ trait HasDateRangeFilter
 
     /**
      * Returns the Carbon start and end dates based on active pageFilters.
-     * Defaults to the last 30 days (29 days ago until today).
+     * Defaults to the current calendar month.
      *
      * @return array{0: Carbon, 1: Carbon}
      */
@@ -87,8 +87,7 @@ trait HasDateRangeFilter
             }
         }
 
-        // Default: last 30 days
-        return [Carbon::now()->subDays(29)->startOfDay(), Carbon::now()->endOfDay()];
+        return [Carbon::now()->startOfMonth(), Carbon::now()->endOfMonth()];
     }
 
     /**

@@ -15,6 +15,7 @@ class SocialMediaPage extends Page
     protected static ?string $navigationLabel = 'Sosial Şəbəkələr';
     protected static ?string $slug = 'social-media-links';
     protected static ?int $navigationSort = 3;
+    protected static bool $shouldRegisterNavigation = false;
 
     public static function canAccess(): bool
     {

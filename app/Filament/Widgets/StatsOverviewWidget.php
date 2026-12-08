@@ -94,7 +94,7 @@ class StatsOverviewWidget extends BaseStatsOverviewWidget
                 ->color('info'),
 
             Stat::make("AI Tövsiyələri ({$periodLabel})", number_format($aiVisits))
-                ->description("ChatGPT, Perplexity ({$aiPercent}%)")
+                ->description("ChatGPT, Gemini, Perplexity ({$aiPercent}%)")
                 ->descriptionIcon('heroicon-m-sparkles')
                 ->color('success'),
 

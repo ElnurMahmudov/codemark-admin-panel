@@ -21,7 +21,7 @@ class TrafficChannelsChart extends ChartWidget
 
     public function getDescription(): ?string
     {
-        return 'Google, AI tövsiyələri (ChatGPT, Perplexity), axtarış sistemləri və birbaşa girişlər';
+        return 'Google, AI tövsiyələri (ChatGPT, Gemini, Perplexity), axtarış sistemləri və birbaşa girişlər';
     }
 
     protected function getData(): array
@@ -61,7 +61,7 @@ class TrafficChannelsChart extends ChartWidget
             ],
             'labels' => [
                 'Google Axtarış',
-                'AI Tövsiyələri (ChatGPT / Perplexity)',
+                'AI Tövsiyələri',
                 'Digər Axtarış (Yandex / Bing)',
                 'Sosial Şəbəkələr',
                 'Birbaşa Giriş (Direct)',

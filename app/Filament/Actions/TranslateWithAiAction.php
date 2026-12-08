@@ -118,6 +118,38 @@ class TranslateWithAiAction
             });
     }
 
+    public static function forTestimonial(): Action
+    {
+        return static::baseAction()
+            ->modalDescription('Azərbaycan dilindəki vəzifə və rəy mətni İngilis və Rus dillərinə tərcümə ediləcək. Mövcud EN və RU tərcümələri yenilənəcək.')
+            ->action(function (Get $get, Set $set) {
+                $payload = [
+                    'position' => $get('position.az'),
+                    'body' => $get('body.az'),
+                ];
+
+                if (blank($payload['position']) && blank($payload['body'])) {
+                    static::notifyMissingSource('Azərbaycan (AZ) bölməsində vəzifə və ya rəy mətni daxil edin.');
+
+                    return;
+                }
+
+                static::executeTranslation(
+                    $payload,
+                    'Tərcümələr İngilis və Rus dili sahələrinə əlavə olundu.',
+                    function (string $lang, array $item) use ($payload, $set): void {
+                        foreach ($payload as $field => $source) {
+                            $translation = $item[$field] ?? null;
+
+                            if (filled($source) && is_string($translation) && filled($translation)) {
+                                $set("{$field}.{$lang}", $translation);
+                            }
+                        }
+                    },
+                );
+            });
+    }
+
     /**
      * Action for BlogCategory form
      */

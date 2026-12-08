@@ -2,6 +2,8 @@
 
 namespace App\Filament\Resources\CustomerLogos\Tables;
 
+use App\Filament\Resources\CustomerLogos\CustomerLogoResource;
+use App\Models\CustomerLogo;
 use Awcodes\Curator\Components\Tables\CuratorColumn;
 use Filament\Actions\BulkActionGroup;
 use Filament\Actions\DeleteAction;
@@ -31,11 +33,14 @@ class CustomerLogosTable
             ])
             ->recordActions([
                 EditAction::make(),
-                DeleteAction::make(),
+                DeleteAction::make()->before(fn (DeleteAction $action, CustomerLogo $record) => CustomerLogoResource::preventDeletingLinkedCustomer($action, $record->projects()->exists())),
             ])
             ->toolbarActions([
                 BulkActionGroup::make([
-                    DeleteBulkAction::make(),
+                    DeleteBulkAction::make()->before(fn (DeleteBulkAction $action) => CustomerLogoResource::preventDeletingLinkedCustomer(
+                        $action,
+                        $action->getSelectedRecordsQuery()->whereHas('projects')->exists(),
+                    )),
                 ]),
             ]);
     }

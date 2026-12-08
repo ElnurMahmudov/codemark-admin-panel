@@ -10,6 +10,7 @@ use Filament\Actions\EditAction;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Columns\ToggleColumn;
 use Filament\Tables\Filters\SelectFilter;
+use Filament\Tables\Filters\Filter;
 use Filament\Tables\Filters\TernaryFilter;
 use Filament\Tables\Table;
 
@@ -19,7 +20,7 @@ class ProjectsTable
     {
         return $table
             ->reorderable('order_column')
-            ->defaultSort('created_at', 'desc')
+            ->defaultSort('order_column')
             ->columns([
                 TextColumn::make('index')
                     ->label('#')
@@ -35,6 +36,9 @@ class ProjectsTable
                     ->label('Kateqoriya')
                     ->formatStateUsing(fn ($state, $record) => $record?->category?->getTranslation('name', 'az') ?? (is_array($state) ? ($state['az'] ?? reset($state)) : $state))
                     ->badge(),
+                TextColumn::make('client_name')
+                    ->label('Müştəri')
+                    ->description(fn ($record) => $record->customer_logo_id === null ? 'Əlaqələndirilməyib' : null),
                 TextColumn::make('tags')
                     ->label('Teqlər')
                     ->state(function ($record): array {
@@ -67,6 +71,9 @@ class ProjectsTable
                     ->toggleable(isToggledHiddenByDefault: true),
             ])
             ->filters([
+                Filter::make('unlinked_customer')
+                    ->label('Əlaqələndirilməmiş müştərilər')
+                    ->query(fn ($query) => $query->whereNull('customer_logo_id')),
                 SelectFilter::make('category_id')
                     ->relationship('category', 'name')
                     ->getOptionLabelFromRecordUsing(fn ($record) => $record->getTranslation('name', 'az') ?? $record->name),

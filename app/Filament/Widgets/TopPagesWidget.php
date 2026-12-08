@@ -16,6 +16,8 @@ class TopPagesWidget extends BaseTableWidget
     protected static ?int $sort = 6;
     protected int | string | array $columnSpan = 'full';
 
+    private array $pageInfo = [];
+
     public function getTableHeading(): string | Htmlable | null
     {
         return 'Ən Çox Ziyarət Edilən Səhifələr (' . $this->getPeriodLabel() . ')';
@@ -33,32 +35,30 @@ class TopPagesWidget extends BaseTableWidget
                         [$start, $end] = $this->getDateRange();
                         $q->whereBetween('created_at', [$start, $end]);
                     })
-                    ->selectRaw('MIN(id) as id, url, count(*) as visits_count, count(distinct ip_hash) as unique_count')
-                    ->groupBy('url')
+                    ->selectRaw('MIN(id) as id, MIN(url) as url, visitable_type, visitable_id, COUNT(*) as visits_count, COUNT(DISTINCT ip_hash) as unique_count')
+                    ->groupBy('visitable_type', 'visitable_id')
+                    ->groupByRaw('CASE WHEN visitable_type IS NULL OR visitable_id IS NULL THEN url ELSE NULL END')
+                    ->with('visitable')
                     ->orderByDesc('visits_count')
+                    ->orderBy('id')
             )
             ->paginated([5, 10, 25])
             ->defaultPaginationPageOption(5)
             ->columns([
-                TextColumn::make('url')
-                    ->label('Səhifə / Keçid')
+                TextColumn::make('page_title')
+                    ->label('Səhifə')
+                    ->state(fn (SiteVisit $record) => $this->pageInfo($record)['name'])
                     ->icon('heroicon-m-globe-alt')
                     ->iconColor('primary')
-                    ->limit(25)
-                    ->copyable()
-                    ->tooltip(fn ($record) => $record->url),
-
-                TextColumn::make('page_title')
-                    ->label('Səhifə Adı')
-                    ->state(fn ($record) => SiteVisit::resolvePageInfo($record->url)['name'])
-                    ->limit(22)
+                    ->tooltip(fn (SiteVisit $record) => $this->pageInfo($record)['path'])
+                    ->wrap()
                     ->weight('medium'),
 
                 TextColumn::make('page_type')
                     ->label('Növ')
-                    ->state(fn ($record) => SiteVisit::resolvePageInfo($record->url)['type'])
+                    ->state(fn (SiteVisit $record) => $this->pageInfo($record)['type'])
                     ->badge()
-                    ->color(fn ($record) => SiteVisit::resolvePageInfo($record->url)['color']),
+                    ->color(fn (SiteVisit $record) => $this->pageInfo($record)['color']),
 
                 TextColumn::make('visits_count')
                     ->label('Baxış')
@@ -72,5 +72,10 @@ class TopPagesWidget extends BaseTableWidget
                     ->color('info')
                     ->icon('heroicon-m-user'),
             ]);
+    }
+
+    private function pageInfo(SiteVisit $record): array
+    {
+        return $this->pageInfo[$record->getKey()] ??= SiteVisit::resolvePageInfo($record->url, $record->visitable);
     }
 }

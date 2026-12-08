@@ -7,9 +7,20 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\MorphTo;
 use Illuminate\Http\Request;
+use Illuminate\Support\Str;
 
 class SiteVisit extends Model
 {
+    private const AI_SOURCES = [
+        'chatgpt.com' => ['ChatGPT', ['chatgpt', 'openai', 'openai.com', 'com.openai.chatgpt']],
+        'gemini.google.com' => ['Google Gemini', ['gemini', 'google-gemini', 'google_gemini', 'bard', 'bard.google.com', 'com.google.android.apps.bard']],
+        'perplexity.ai' => ['Perplexity AI', ['perplexity', 'ai.perplexity.app.android']],
+        'claude.ai' => ['Claude AI', ['claude', 'anthropic', 'anthropic.com', 'com.anthropic.claude']],
+        'copilot.microsoft.com' => ['MS Copilot', ['copilot', 'microsoft-copilot', 'copilot.cloud.microsoft', 'com.microsoft.copilot']],
+        'deepseek.com' => ['DeepSeek', ['deepseek', 'com.deepseek.chat']],
+        'poe.com' => ['Poe', ['poe']],
+    ];
+
     protected $fillable = [
         'url',
         'ip_hash',
@@ -58,20 +69,21 @@ class SiteVisit extends Model
         return $query->where(function ($q) {
             $q->where('referer', 'like', '%google.%')
               ->orWhere('referer', 'like', '%googlequicksearchbox%');
-        });
+        })->whereNot(fn (Builder $query) => $query->fromAi());
     }
 
     public function scopeFromAi(Builder $query): Builder
     {
-        return $query->where(function ($q) {
-            $q->where('referer', 'like', '%chatgpt%')
-              ->orWhere('referer', 'like', '%openai%')
-              ->orWhere('referer', 'like', '%perplexity%')
-              ->orWhere('referer', 'like', '%claude.ai%')
-              ->orWhere('referer', 'like', '%gemini.google%')
-              ->orWhere('referer', 'like', '%copilot%')
-              ->orWhere('referer', 'like', '%deepseek%')
-              ->orWhere('referer', 'like', '%poe.com%');
+        return $query->where(function (Builder $query) {
+            foreach (self::AI_SOURCES as $host => [, $aliases]) {
+                $query->orWhereIn('referer', [$host, ...$aliases]);
+
+                foreach ([$host, ...$aliases] as $domain) {
+                    if (str_contains($domain, '.')) {
+                        $query->orWhere('referer', 'like', "%.{$domain}");
+                    }
+                }
+            }
         });
     }
 
@@ -86,7 +98,7 @@ class SiteVisit extends Model
               ->orWhere('referer', 'like', '%ecosia%')
               ->orWhere('referer', 'like', '%mail.ru%')
               ->orWhere('referer', 'like', '%baidu%');
-        });
+        })->whereNot(fn (Builder $query) => $query->fromAi());
     }
 
     public function scopeFromSocial(Builder $query): Builder
@@ -99,7 +111,7 @@ class SiteVisit extends Model
               ->orWhere('referer', 'like', '%fb.com%')
               ->orWhere('referer', 'like', '%twitter%')
               ->orWhere('referer', 'like', '%x.com%')
-              ->orWhere('referer', 'like', '%t.co%')
+              ->orWhere('referer', 't.co')
               ->orWhere('referer', 'like', '%tiktok%')
               ->orWhere('referer', 'like', '%youtube%')
               ->orWhere('referer', 'like', '%telegram%')
@@ -136,7 +148,16 @@ class SiteVisit extends Model
             ];
         }
 
-        // Google
+        if ($aiSource = self::aiSource($ref)) {
+            return [
+                'type' => 'ai',
+                'category' => 'AI Tövsiyəsi',
+                'label' => self::AI_SOURCES[$aiSource][0],
+                'icon' => 'heroicon-m-sparkles',
+                'color' => 'success',
+            ];
+        }
+
         if (str_contains($ref, 'google.') || str_contains($ref, 'googlequicksearchbox')) {
             return [
                 'type' => 'google',
@@ -144,33 +165,6 @@ class SiteVisit extends Model
                 'label' => 'Google',
                 'icon' => 'heroicon-m-magnifying-glass',
                 'color' => 'info',
-            ];
-        }
-
-        // AI Systems
-        if (
-            str_contains($ref, 'chatgpt') || str_contains($ref, 'openai') ||
-            str_contains($ref, 'perplexity') ||
-            str_contains($ref, 'claude.ai') ||
-            str_contains($ref, 'gemini.google') ||
-            str_contains($ref, 'copilot') ||
-            str_contains($ref, 'deepseek') ||
-            str_contains($ref, 'poe.com')
-        ) {
-            $aiName = 'AI Tövsiyəsi';
-            if (str_contains($ref, 'chatgpt') || str_contains($ref, 'openai')) $aiName = 'ChatGPT';
-            elseif (str_contains($ref, 'perplexity')) $aiName = 'Perplexity AI';
-            elseif (str_contains($ref, 'claude')) $aiName = 'Claude AI';
-            elseif (str_contains($ref, 'gemini')) $aiName = 'Google Gemini';
-            elseif (str_contains($ref, 'copilot')) $aiName = 'MS Copilot';
-            elseif (str_contains($ref, 'deepseek')) $aiName = 'DeepSeek';
-
-            return [
-                'type' => 'ai',
-                'category' => 'AI Tövsiyəsi',
-                'label' => $aiName,
-                'icon' => 'heroicon-m-sparkles',
-                'color' => 'success',
             ];
         }
 
@@ -204,7 +198,7 @@ class SiteVisit extends Model
             str_contains($ref, 'instagram') ||
             str_contains($ref, 'linkedin') || str_contains($ref, 'lnkd') ||
             str_contains($ref, 'facebook') || str_contains($ref, 'fb.com') ||
-            str_contains($ref, 'twitter') || str_contains($ref, 'x.com') || str_contains($ref, 't.co') ||
+            str_contains($ref, 'twitter') || str_contains($ref, 'x.com') || $ref === 't.co' ||
             str_contains($ref, 'tiktok') ||
             str_contains($ref, 'youtube') ||
             str_contains($ref, 'telegram') || str_contains($ref, 't.me') ||
@@ -214,7 +208,7 @@ class SiteVisit extends Model
             if (str_contains($ref, 'instagram')) $socialName = 'Instagram';
             elseif (str_contains($ref, 'linkedin') || str_contains($ref, 'lnkd')) $socialName = 'LinkedIn';
             elseif (str_contains($ref, 'facebook') || str_contains($ref, 'fb')) $socialName = 'Facebook';
-            elseif (str_contains($ref, 'twitter') || str_contains($ref, 'x.com') || str_contains($ref, 't.co')) $socialName = 'X (Twitter)';
+            elseif (str_contains($ref, 'twitter') || str_contains($ref, 'x.com') || $ref === 't.co') $socialName = 'X (Twitter)';
             elseif (str_contains($ref, 'tiktok')) $socialName = 'TikTok';
             elseif (str_contains($ref, 'youtube')) $socialName = 'YouTube';
             elseif (str_contains($ref, 'telegram') || str_contains($ref, 't.me')) $socialName = 'Telegram';
@@ -238,100 +232,127 @@ class SiteVisit extends Model
         ];
     }
 
-    /**
-     * Resolves human-friendly page title and type from a URL path.
-     *
-     * @return array{name: string, type: string, color: string}
-     */
-    public static function resolvePageInfo(string $url): array
+    private static function aiSource(string $source): ?string
     {
-        $cleanPath = '/' . ltrim(parse_url($url, PHP_URL_PATH) ?? '/', '/');
+        $source = strtolower(rtrim(trim($source), '.'));
 
-        // Static standard paths
-        if ($cleanPath === '/' || $cleanPath === '') {
-            return [
-                'name' => 'Ana Səhifə (Homepage)',
-                'type' => 'Əsas Səhifə',
-                'color' => 'success',
-            ];
+        foreach (self::AI_SOURCES as $host => [, $aliases]) {
+            foreach ([$host, ...$aliases] as $domain) {
+                if ($source === $domain || (str_contains($domain, '.') && str_ends_with($source, ".{$domain}"))) {
+                    return $host;
+                }
+            }
         }
 
-        if (in_array($cleanPath, ['/projects', '/layiheler', '/layihələr'])) {
-            return [
-                'name' => 'Layihələr Kataloqu',
-                'type' => 'Bölmə',
-                'color' => 'warning',
-            ];
+        return null;
+    }
+
+    private static function publicPath(string $url): string
+    {
+        $path = rawurldecode(parse_url($url, PHP_URL_PATH) ?: '/');
+
+        return '/'.trim(preg_replace('#^/api/v1(?=/)#', '', $path), '/');
+    }
+
+    public static function resolveVisitable(string $url, bool $publishedOnly = false): BlogPost|Project|null
+    {
+        if (! preg_match('#^/(?:(?:az|en|ru)/)?(projects|layiheler|layihələr|proekty|blog|bloq)/([^/]+)$#', self::publicPath($url), $matches)) {
+            return null;
         }
 
-        if (in_array($cleanPath, ['/blog', '/bloq', '/articles', '/meqaleler', '/məqalələr'])) {
+        [, $section, $slug] = $matches;
+        $isBlog = in_array($section, ['blog', 'bloq'], true);
+        $model = $isBlog ? BlogPost::class : Project::class;
+
+        return $model::query()
+            ->when($publishedOnly, fn (Builder $query) => $query->where('is_published', true))
+            ->where(function (Builder $query) use ($slug, $isBlog) {
+                $query->where('slug->az', $slug)->orWhere('slug->en', $slug)->orWhere('slug->ru', $slug);
+
+                if (! $isBlog) {
+                    $query->orWhere('project_code', $slug)
+                        ->orWhereIn('id', fn ($aliases) => $aliases->select('project_id')->from('project_url_aliases')->where('slug', $slug));
+                }
+            })->first();
+    }
+
+    /**
+     * @return array{name: string, type: string, color: string, path: string}
+     */
+    public static function resolvePageInfo(string $url, ?Model $visitable = null): array
+    {
+        $path = self::publicPath($url);
+        $visitable ??= self::resolveVisitable($path);
+
+        if ($visitable instanceof Project) {
             return [
-                'name' => 'Bloq / Məqalələr',
-                'type' => 'Bölmə',
-                'color' => 'primary',
-            ];
-        }
-
-        if (in_array($cleanPath, ['/about', '/haqqimizda', '/haqqımızda'])) {
-            return [
-                'name' => 'Haqqımızda',
-                'type' => 'Bölmə',
-                'color' => 'info',
-            ];
-        }
-
-        if (in_array($cleanPath, ['/services', '/xidmetler', '/xidmətlər'])) {
-            return [
-                'name' => 'Xidmətlər',
-                'type' => 'Bölmə',
-                'color' => 'info',
-            ];
-        }
-
-        if (in_array($cleanPath, ['/contact', '/elaqe', '/əlaqə'])) {
-            return [
-                'name' => 'Əlaqə',
-                'type' => 'Bölmə',
-                'color' => 'gray',
-            ];
-        }
-
-        // Blog post match: /blog/{slug} or /bloq/{slug}
-        if (preg_match('#^/(?:blog|bloq)/([^/]+)#', $cleanPath, $matches)) {
-            $slug = $matches[1];
-            $post = BlogPost::whereJsonContains('slug->az', $slug)
-                ->orWhereJsonContains('slug->en', $slug)
-                ->orWhereJsonContains('slug->ru', $slug)
-                ->first();
-
-            $title = $post ? ($post->getTranslation('title', 'az') ?? (is_array($post->title) ? reset($post->title) : $post->title)) : $slug;
-
-            return [
-                'name' => $title,
-                'type' => 'Bloq Məqaləsi',
-                'color' => 'primary',
-            ];
-        }
-
-        // Project match: /projects/{code} or /layiheler/{code}
-        if (preg_match('#^/(?:projects|layiheler|layihələr)/([^/]+)#', $cleanPath, $matches)) {
-            $code = $matches[1];
-            $project = Project::where('project_code', $code)->first();
-
-            $title = $project ? ($project->getTranslation('title', 'az') ?? (is_array($project->title) ? reset($project->title) : $project->title)) : $code;
-
-            return [
-                'name' => $title,
+                'name' => $visitable->getTranslation('title', 'az') ?: $visitable->project_code,
                 'type' => 'Layihə Səhifəsi',
                 'color' => 'warning',
+                'path' => str_starts_with($url, '/api/') ? '/layiheler/'.$visitable->localizedSlugs()['az'] : $path,
             ];
         }
 
-        return [
-            'name' => $cleanPath,
-            'type' => 'Daxili Səhifə',
-            'color' => 'gray',
-        ];
+        if ($visitable instanceof BlogPost) {
+            return [
+                'name' => $visitable->getTranslation('title', 'az') ?: $visitable->slug,
+                'type' => 'Bloq Məqaləsi',
+                'color' => 'primary',
+                'path' => str_starts_with($url, '/api/') ? '/bloq/'.$visitable->getTranslation('slug', 'az') : $path,
+            ];
+        }
+
+        $section = preg_replace('#^/(az|en|ru)(?=/|$)#', '', $path) ?: '/';
+        $name = match ($section) {
+            '/' => 'Ana səhifə',
+            '/projects', '/layiheler', '/layihələr', '/proekty' => 'Layihələr kataloqu',
+            '/blog', '/bloq', '/articles', '/meqaleler', '/məqalələr' => 'Bloq / Məqalələr',
+            '/about', '/about-us', '/haqqimizda', '/haqqımızda', '/o-nas' => 'Haqqımızda',
+            '/services', '/xidmetler', '/xidmətlər', '/uslugi' => 'Xidmətlər',
+            '/contact', '/elaqe', '/əlaqə', '/kontakty' => 'Əlaqə',
+            '/faq', '/chasto-zadavaemye-voprosy' => 'Tez-tez verilən suallar',
+            '/kariyera', '/careers', '/karera' => 'Karyera',
+            '/qiymet-teklifi-al', '/get-a-quote', '/zaprosit-stoimost' => 'Qiymət təklifi',
+            '/veb-sayt-hazirlanmasi', '/web-development', '/sozdanie-saytov' => 'Veb sayt hazırlanması',
+            '/mobil-tetbiq-hazirlanmasi', '/mobile-app-development', '/razrabotka-mobilnyh-prilozheniy' => 'Mobil tətbiq hazırlanması',
+            '/proqram-teminatinin-hazirlanmasi', '/software-development', '/razrabotka-programmnogo-obespecheniya' => 'Proqram təminatının hazırlanması',
+            '/suni-intellekt-helleri', '/ai-solutions', '/resheniya-iskusstvennogo-intellekta' => 'Süni intellekt həlləri',
+            '/smm-xidmeti', '/smm-services', '/smm-prodvizhenie' => 'SMM xidməti',
+            '/seo-xidmeti', '/seo-services', '/seo-optimizaciya' => 'SEO xidməti',
+            '/domen-hostinq', '/domain-hosting', '/domen-i-hosting' => 'Domen və hostinq',
+            '/veb-saytlara-texniki-destek', '/technical-support', '/tehnicheskaya-podderzhka-saytov' => 'Texniki dəstək',
+            '/korporativ-email', '/corporate-email', '/korporativnaya-pochta' => 'Korporativ e-poçt',
+            '/mexfilik-siyaseti', '/privacy-policy', '/politika-konfidencialnosti' => 'Məxfilik siyasəti',
+            '/sertler-ve-qaydalar', '/terms-and-conditions', '/usloviya-i-pravila' => 'Şərtlər və qaydalar',
+            default => Str::headline(Str::afterLast($section, '/')),
+        };
+
+        return ['name' => $name, 'type' => 'Daxili səhifə', 'color' => 'gray', 'path' => $path];
+    }
+
+    private static function visitReferer(Request $request, string $url): string
+    {
+        parse_str(parse_url($url, PHP_URL_QUERY) ?: '', $tracking);
+        $source = $tracking['utm_source'] ?? null;
+
+        if (is_string($source) && ($aiSource = self::aiSource($source))) {
+            return $aiSource;
+        }
+
+        foreach ([$request->input('referer'), $request->header('referer')] as $referer) {
+            if (! is_string($referer) || ! $referer) {
+                continue;
+            }
+
+            $host = strtolower(rtrim(parse_url($referer, PHP_URL_HOST) ?: '', '.'));
+            $host = Str::chopStart($host, 'www.');
+
+            if ($host && ! in_array($host, ['codemark.az', 'localhost', '127.0.0.1'], true) && ! str_ends_with($host, '.codemark.az')) {
+                return self::aiSource($host) ?? mb_substr($host, 0, 255);
+            }
+        }
+
+        return 'direct';
     }
 
     /**
@@ -340,21 +361,9 @@ class SiteVisit extends Model
     public static function recordVisit(Request $request, ?Model $visitable = null): self
     {
         $userAgent = $request->userAgent() ?? '';
-        $url = $request->input('url') ?: ($request->path() ? '/' . ltrim($request->path(), '/') : '/');
-        
-        // Sanitize URL to path only
-        $parsedUrl = parse_url($url);
-        $urlPath = $parsedUrl['path'] ?? '/';
-
-        // Parse referer
-        $rawReferer = $request->input('referer') ?: $request->header('referer');
-        $refererHost = 'direct';
-        if ($rawReferer) {
-            $refHost = parse_url($rawReferer, PHP_URL_HOST);
-            if ($refHost && ! str_contains($refHost, 'codemark.az') && ! str_contains($refHost, '127.0.0.1') && ! str_contains($refHost, 'localhost')) {
-                $refererHost = preg_replace('/^www\./i', '', strtolower($refHost));
-            }
-        }
+        $url = $request->input('url') ?: '/';
+        $urlPath = mb_substr('/'.trim(parse_url($url, PHP_URL_PATH) ?: '/', '/'), 0, 255);
+        $refererHost = self::visitReferer($request, $url);
 
         // Detect device
         $device = 'desktop';

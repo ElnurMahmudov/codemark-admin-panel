@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\InsertsFirstInSortOrder;
 use Awcodes\Curator\Models\Media;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -9,12 +10,11 @@ use Illuminate\Database\Eloquent\Relations\MorphMany;
 use Illuminate\Database\Eloquent\Relations\MorphToMany;
 use Illuminate\Support\Facades\Storage;
 use Spatie\EloquentSortable\Sortable;
-use Spatie\EloquentSortable\SortableTrait;
 use Spatie\Translatable\HasTranslations;
 
 class BlogPost extends Model implements Sortable
 {
-    use HasTranslations, SortableTrait;
+    use HasTranslations, InsertsFirstInSortOrder;
 
     public array $translatable = [
         'title',
@@ -47,11 +47,6 @@ class BlogPost extends Model implements Sortable
         'is_published' => 'boolean',
         'views_count' => 'integer',
         'order_column' => 'integer',
-    ];
-
-    public array $sortable = [
-        'order_column_name' => 'order_column',
-        'sort_when_creating' => true,
     ];
 
     public function category(): BelongsTo
@@ -91,6 +86,6 @@ class BlogPost extends Model implements Sortable
 
     public function scopePublished($query)
     {
-        return $query->where('is_published', true)->orderBy('order_column');
+        return $query->where('is_published', true)->orderBy('order_column')->orderBy('id');
     }
 }

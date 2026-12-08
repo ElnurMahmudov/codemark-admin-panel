@@ -2,6 +2,10 @@
 
 namespace App\Providers\Filament;
 
+use App\Http\Responses\AdminLogoutResponse;
+use Filament\Auth\Http\Responses\Contracts\LogoutResponse;
+use Filament\Auth\Pages\Login;
+use Filament\Facades\Filament;
 use Filament\Http\Middleware\Authenticate;
 use Filament\Http\Middleware\AuthenticateSession;
 use Filament\Http\Middleware\DisableBladeIconComponents;
@@ -19,16 +23,30 @@ use Illuminate\Cookie\Middleware\EncryptCookies;
 use Illuminate\Foundation\Http\Middleware\VerifyCsrfToken;
 use Illuminate\Routing\Middleware\SubstituteBindings;
 use Illuminate\Session\Middleware\StartSession;
+use Illuminate\Support\Facades\Route;
 use Illuminate\View\Middleware\ShareErrorsFromSession;
 use Awcodes\Curator\CuratorPlugin;
 
 
 class AdminPanelProvider extends PanelProvider
 {
+    public function register(): void
+    {
+        parent::register();
+
+        $this->app->bind(LogoutResponse::class, AdminLogoutResponse::class);
+    }
+
     public function boot(): void
     {
         // Route cache aktiv olduqda Livewire update sorğuları üçün panel komponentlərini qeydiyyatdan keçir
-        \Filament\Facades\Filament::getPanels();
+        Filament::getPanels();
+
+        if (! $this->app->routesAreCached()) {
+            Route::get('/codemark-admin-login', Login::class)
+                ->middleware(Filament::getPanel('admin')->getMiddleware())
+                ->name('filament.admin.auth.login');
+        }
     }
 
     public function panel(Panel $panel): Panel
@@ -38,7 +56,7 @@ class AdminPanelProvider extends PanelProvider
             ->id('admin')
             ->path('admin')
             ->authGuard('admin')
-            ->login()
+            ->livewireComponents([Login::class])
             ->colors([
                 'primary' => '#146ef5',
             ])
@@ -48,6 +66,7 @@ class AdminPanelProvider extends PanelProvider
             ->navigationGroups([
                 'Bloq İdarəetməsi',
                 'Portfel İdarəetməsi',
+                'Müştəri idarəetməsi',
                 'Məzmun İdarəetməsi',
                 'Tənzimləmələr',
                 'İstifadəçilər',
@@ -64,7 +83,6 @@ class AdminPanelProvider extends PanelProvider
                 EncryptCookies::class,
                 AddQueuedCookiesToResponse::class,
                 StartSession::class,
-                AuthenticateSession::class,
                 ShareErrorsFromSession::class,
                 VerifyCsrfToken::class,
                 SubstituteBindings::class,
@@ -72,8 +90,9 @@ class AdminPanelProvider extends PanelProvider
                 DispatchServingFilamentEvent::class,
             ])
             ->authMiddleware([
-                Authenticate::class,
-            ])
+                Authenticate::using('admin'),
+                AuthenticateSession::class,
+            ], isPersistent: true)
             ->viteTheme('resources/css/filament/admin/theme.css')
             ->plugins([
                 CuratorPlugin::make()

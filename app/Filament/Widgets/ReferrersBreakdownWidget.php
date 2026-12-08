@@ -26,7 +26,7 @@ class ReferrersBreakdownWidget extends BaseTableWidget
         return $table
             ->defaultKeySort(false)
             ->heading(fn () => 'Axtarış Sistemləri və AI Keçidləri (' . $this->getPeriodLabel() . ')')
-            ->description('Google, AI platformaları (ChatGPT, Perplexity) və digər axtarış sistemlərindən gələn kliklər')
+            ->description('Google, AI platformaları (ChatGPT, Gemini, Perplexity) və digər axtarış sistemlərindən gələn kliklər')
             ->query(
                 fn () => SiteVisit::query()
                     ->where(function ($q) {

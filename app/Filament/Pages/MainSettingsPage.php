@@ -21,6 +21,7 @@ class MainSettingsPage extends Page
     protected static ?string $navigationLabel = 'Əsas Tənzimləmələr';
     protected static ?string $slug = 'main-settings';
     protected static ?int $navigationSort = 1;
+    protected static bool $shouldRegisterNavigation = false;
 
     public static function canAccess(): bool
     {

@@ -43,6 +43,11 @@ class Dashboard extends BaseDashboard
         return 2;
     }
 
+    public function persistsFiltersInSession(): bool
+    {
+        return false;
+    }
+
     public function filtersForm(Schema $schema): Schema
     {
         return $schema
@@ -57,7 +62,7 @@ class Dashboard extends BaseDashboard
                         Select::make('period')
                             ->label('Dövr Seçimi (Aylar və İllər)')
                             ->options(self::getPeriodOptions())
-                            ->default('last_30_days')
+                            ->default('this_month')
                             ->native(false)
                             ->searchable()
                             ->live()
@@ -67,14 +72,14 @@ class Dashboard extends BaseDashboard
 
                         DatePicker::make('startDate')
                             ->label('Başlanğıc Tarixi')
-                            ->default(Carbon::now()->subDays(29)->toDateString())
+                            ->default(fn () => Carbon::now()->startOfMonth()->toDateString())
                             ->native(false)
                             ->live()
                             ->afterStateUpdated(fn (Set $set) => $set('period', 'custom')),
 
                         DatePicker::make('endDate')
                             ->label('Bitmə Tarixi')
-                            ->default(Carbon::now()->toDateString())
+                            ->default(fn () => Carbon::now()->endOfMonth()->toDateString())
                             ->native(false)
                             ->live()
                             ->afterStateUpdated(fn (Set $set) => $set('period', 'custom')),
@@ -100,8 +105,8 @@ class Dashboard extends BaseDashboard
         $prevMonthName = ($azMonths[$prevMonth->month] ?? $prevMonth->format('F')) . ' ' . $prevMonth->year;
 
         $options = [
-            'last_30_days' => 'Son 30 gün (Defolt)',
             'this_month' => 'Cari ay (' . $currentMonthName . ')',
+            'last_30_days' => 'Son 30 gün',
             'last_month' => 'Keçən ay (' . $prevMonthName . ')',
             'this_year' => 'Bütün ' . $now->year . '-ci il',
             'last_year' => 'Bütün ' . ($now->year - 1) . '-ci il',

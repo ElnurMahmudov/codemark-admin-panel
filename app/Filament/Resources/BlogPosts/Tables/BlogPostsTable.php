@@ -19,7 +19,7 @@ class BlogPostsTable
     {
         return $table
             ->reorderable('order_column')
-            ->defaultSort('created_at', 'desc')
+            ->defaultSort('order_column')
             ->columns([
                 TextColumn::make('index')
                     ->label('#')

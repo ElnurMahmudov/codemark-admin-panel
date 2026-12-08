@@ -44,5 +44,6 @@ class AppServiceProvider extends ServiceProvider
         \App\Models\BlogPost::observe(\App\Observers\ContentRevalidationObserver::class);
         \App\Models\Project::observe(\App\Observers\ContentRevalidationObserver::class);
         \App\Models\CustomerLogo::observe(\App\Observers\ContentRevalidationObserver::class);
+        \App\Models\Testimonial::observe(\App\Observers\ContentRevalidationObserver::class);
     }
 }
